@@ -1,0 +1,54 @@
+--- a/android-app/app/src/main/assets/index.html
++++ b/android-app/app/src/main/assets/index.html
+@@ -690,6 +690,7 @@
+  'Frostmaul':[{id:'glacial',name:'Glacial Fortitude',desc:'Reduce incoming damage by 65',kind:'guard',amount:65,chance:1}],
+  'Aurelion':[{id:'verdict',name:'Solar Verdict',desc:'Once per battle, add 60 damage',kind:'burst',amount:60,chance:1}]
+ };
++const isAttackAction=(m,id)=>id==='attack'||!!ABILITIES[m.name]?.some(x=>x.id===id&&x.kind==='burst');
+ const mon=k=>{const [name,el,power,max]=ALL[k];return{name,el,power,max,hp:max,used:{}}};
+ function freshGame(mode){G={mode,team:{},sel:{},act:{A:null,B:null},round:0,q:[],open:false,actions:{},abilityLog:[],entry:{},log:[],damageDealtA:0,damageTakenA:0,rewarded:false}}
+ function newGame(){if(!edEnsureProfile())return;freshGame("human");passTeam("A")}
+@@ -714,11 +715,44 @@
+ function passAction(i){shownAt=performance.now();const p=G.q[i],m=act(p),otherP=other(p);G.entry={};const choices=`<button class="action-attack" onclick="chooseAction(${i},'attack')"><b>ATTACK</b><small>${dmg(m,act(otherP))} damage${hasAdv(m,act(otherP))?' · + advantage':''}</small></button><button class="action-block" onclick="chooseAction(${i},'block')"><b>BLOCK</b><small>Halve incoming damage</small></button>${ABILITIES[m.name].map((a,j)=>`<button class="action-special ${m.used[a.id]?'used':''}" ${m.used[a.id]?'disabled':''} onclick="chooseAction(${i},'${a.id}')"><b>${a.name}${m.used[a.id]?' · USED':''}</b><small>${a.desc}</small></button>`).join('')}`;G.actionHTML=`<div class="arena-action-dock"><div class="arena-action-title">Choose action</div><div class="action-grid-v7">${choices}</div></div>`;show(`<div class="row"><h2 class="p${p}">${G.mode==='cpu'?'Your turn':'Player '+p}</h2><span class="round-pill">ROUND ${G.round}</span></div><p class="mute">${G.mode==='cpu'?'Choose your action. The computer responds automatically.':'Hand the phone to Player '+p+'. Your choice stays secret.'}</p>${battleLayout(battleBoard())}${legend}`)}
+ function chooseAction(i,a){G.actions[G.q[i]]=a;if(i+1<G.q.length)passAction(i+1);else{G.actionHTML='';if(G.mode==='cpu'){G.actions.B=cpuChooseAction();addLog(`Computer selected ${actionName('B')}.`,'cpu');resolveTactical()}else revealActions()}}
+ function actionName(p){const id=G.actions[p];if(id==='attack'||id==='block')return id==='attack'?'Attack':'Block';const x=ABILITIES[act(p).name].find(z=>z.id===id);return x?x.name:'Special ability'}
+-function cpuChooseAction(){const m=act('B'),foe=act('A'),opts=['attack','block',...ABILITIES[m.name].filter(x=>!m.used[x.id]).map(x=>x.id)];let best='attack',bestV=-1e9;for(const id of opts){let v=0;if(id==='attack')v=dmg(m,foe)+(hasAdv(m,foe)?8:0);else if(id==='block')v=(G.actions.A==='attack'?Math.max(25,Math.floor(dmg(foe,m)*.48)):4);else{const x=ABILITIES[m.name].find(a=>a.id===id);if(x.kind==='burst')v=(dmg(m,foe)+x.amount*x.chance)*.92;else if(x.kind==='guard')v=(G.actions.A==='attack'?Math.min(x.amount,dmg(foe,m))*.9:8);else if(x.kind==='heal')v=Math.min(x.amount,m.max-m.hp)*x.chance*.95;else if(x.kind==='dodge'||x.kind==='dodgeCounter')v=(G.actions.A==='attack'?dmg(foe,m)*x.chance+x.amount*(x.kind==='dodgeCounter'?x.chance:0):5);else if(x.kind==='counter')v=G.actions.A==='attack'?x.amount:3;v*=m.used[id] ? .05 : 1}v+=Math.random()*12;if(v>bestV){bestV=v;best=id}}return best}
++function cpuChooseAction(){
++ const m=act('B'),foe=act('A'),foeAction=G.actions.A;
++ const foeAbility=ABILITIES[foe.name].find(x=>x.id===foeAction);
++ const foeIsAttack=isAttackAction(foe,foeAction);
++ const incoming=foeAction==='attack'?dmg(foe,m):foeAbility&&foeAbility.kind==='burst'?dmg(foe,m)+foeAbility.amount*foeAbility.chance:0;
++ const adjustedDamage=base=>{
++  let value=base;
++  if(foeAbility){
++   if(foeAbility.kind==='guard')value-=Math.min(value,foeAbility.amount)*foeAbility.chance;
++   if(foeAbility.kind==='dodge'||foeAbility.kind==='dodgeCounter')value*=1-foeAbility.chance;
++   if(foeAbility.kind==='counter'||foeAbility.kind==='dodgeCounter')value-=foeAbility.amount*foeAbility.chance;
++  }
++  return Math.max(0,value);
++ };
++ const opts=['attack','block',...ABILITIES[m.name].filter(x=>!m.used[x.id]).map(x=>x.id)];
++ let best='attack',bestV=-1e9;
++ for(const id of opts){
++  let v=0;
++  if(id==='attack')v=adjustedDamage(dmg(m,foe));
++  else if(id==='block'){const after=incoming>0?Math.max(1,Math.floor(incoming/2)):0;v=incoming-after;}
++  else{
++   const x=ABILITIES[m.name].find(a=>a.id===id);
++   if(x.kind==='burst')v=adjustedDamage(dmg(m,foe)+x.amount*x.chance);
++   else if(x.kind==='guard')v=foeIsAttack?Math.min(x.amount,incoming)*x.chance:4;
++   else if(x.kind==='heal')v=Math.min(x.amount,m.max-m.hp)*x.chance*.95;
++   else if(x.kind==='dodge')v=foeIsAttack?incoming*x.chance:5;
++   else if(x.kind==='dodgeCounter')v=foeIsAttack?incoming*x.chance+x.amount*x.chance:5;
++   else if(x.kind==='counter')v=foeIsAttack?x.amount*x.chance:3;
++  }
++  v+=Math.random()*6;
++  if(v>bestV){bestV=v;best=id}
++ }
++ return best;
++}
+ function revealActions(){addLog(`Player A selected ${actionName('A')}.`,'you');addLog(`Player B selected ${actionName('B')}.`,'cpu');resolveTactical()}
+ function resolveTactical(){G.actionHTML='';const a=act('A'),b=act('B'),aa=G.actions.A,bb=G.actions.B;let da=0,db=0,notes=[];const special=(m,id)=>ABILITIES[m.name].find(x=>x.id===id);let blockA=aa==='block',blockB=bb==='block',guardA=null,guardB=null,dodgeA=false,dodgeB=false;
+-function applySpecial(m,id,owner){if(id==='attack'||id==='block')return;const x=special(m,id);if(!x)return;m.used[id]=true;const success=Math.random()<x.chance;notes.push(`${m.name}: ${x.name} ${success?'succeeded':'failed'}.`);if(!success)return;if(x.kind==='burst'){if(owner==='A')da+=x.amount;else db+=x.amount}else if(x.kind==='guard'){if(owner==='A')guardA=x.amount;else guardB=x.amount}else if(x.kind==='heal'){const healed=Math.min(x.amount,m.max-m.hp);m.hp+=healed;notes.push(`${m.name} recovered ${healed} Health.`)}else if(x.kind==='dodge'){if(owner==='A')dodgeA=true;else dodgeB=true}else if(x.kind==='counter'){if((owner==='A'?bb:aa)==='attack'){if(owner==='A')da+=x.amount;else db+=x.amount}}else if(x.kind==='dodgeCounter'){if(owner==='A')dodgeA=true;else dodgeB=true;if((owner==='A'?bb:aa)==='attack'){if(owner==='A')da+=x.amount;else db+=x.amount}}}
++function applySpecial(m,id,owner){if(id==='attack'||id==='block')return;const x=special(m,id);if(!x)return;m.used[id]=true;const success=Math.random()<x.chance;notes.push(`${m.name}: ${x.name} ${success?'succeeded':'failed'}.`);if(x.kind==='burst'){const base=dmg(m,owner==='A'?b:a);if(owner==='A')da+=base;else db+=base}if(!success)return;if(x.kind==='burst'){if(owner==='A')da+=x.amount;else db+=x.amount}else if(x.kind==='guard'){if(owner==='A')guardA=x.amount;else guardB=x.amount}else if(x.kind==='heal'){const healed=Math.min(x.amount,m.max-m.hp);m.hp+=healed;notes.push(`${m.name} recovered ${healed} Health.`)}else if(x.kind==='dodge'){if(owner==='A')dodgeA=true;else dodgeB=true}else if(x.kind==='counter'){if(isAttackAction(owner==='A'?b:a,owner==='A'?bb:aa)){if(owner==='A')da+=x.amount;else db+=x.amount}}else if(x.kind==='dodgeCounter'){if(owner==='A')dodgeA=true;else dodgeB=true;if(isAttackAction(owner==='A'?b:a,owner==='A'?bb:aa)){if(owner==='A')da+=x.amount;else db+=x.amount}}}
++applySpecial(a,aa,'A');applySpecial(b,bb,'B');if(aa==='attack')da+=dmg(a,b);if(bb==='attack')db+=dmg(b,a);if(dodgeA){db=0;notes.push(`${a.name} dodged the incoming attack.`)}if(dodgeB){da=0;notes.push(`${b.name} dodged the incoming attack.`)}if(blockA&&db>0)db=Math.max(1,Math.floor(db/2));if(blockB&&da>0)da=Math.max(1,Math.floor(da/2));if(guardA!==null)db=Math.max(0,db-guardA);if(guardB!==null)da=Math.max(0,da-guardB);
