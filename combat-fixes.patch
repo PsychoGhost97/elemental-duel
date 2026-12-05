@@ -56,3 +56,18 @@
  const preA=a.hp,preB=b.hp;a.hp-=db;b.hp-=da;G.last={a,b,da,db,notes,preA,preB,aa,bb};G.damageDealtA=(G.damageDealtA||0)+da;G.damageTakenA=(G.damageTakenA||0)+db;
  addLog(`${a.name} (${G.mode==='cpu'?'You':'Player A'}) used ${actionName('A')}.`,'you');addLog(`${b.name} (${G.mode==='cpu'?'Computer':'Player B'}) used ${actionName('B')}.`,'cpu');if(da>0)addLog(`${a.name} dealt ${da} damage to ${b.name}.`,'you');if(db>0)addLog(`${b.name} dealt ${db} damage to ${a.name}.`,'cpu');notes.forEach(n=>addLog(n,'system'));if(a.hp<=0)addLog(`${a.name} was defeated!`,'system');if(b.hp<=0)addLog(`${b.name} was defeated!`,'system');
  const fx={combat:da>0||db>0,impact:EL[da>0?a.el:b.el].c,element:da>0?a.el:b.el,attackA:aa==='attack'||(special(a,aa)&&['burst','counter','dodgeCounter'].includes(special(a,aa).kind)),attackB:bb==='attack'||(special(b,bb)&&['burst','counter','dodgeCounter'].includes(special(b,bb).kind)),hitA:db>0,hitB:da>0,damageA:db,damageB:da,deadA:a.hp<=0,deadB:b.hp<=0};
+--- a/android-app/app/build.gradle
++++ b/android-app/app/build.gradle
+@@ -7,10 +7,10 @@
+     compileSdk 35
+ 
+     defaultConfig {
+-        applicationId 'com.elementalduel.app.dev'
++        applicationId 'com.elementalduel.app.combatdev'
+         minSdk 23
+         targetSdk 35
+         versionCode 2
+-        versionName '1.0.2-dev'
++        versionName '1.0.2-combat-dev'
+     }
+ }
