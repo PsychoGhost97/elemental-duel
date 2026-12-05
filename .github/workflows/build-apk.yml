@@ -23,7 +23,7 @@ jobs:
         run: git apply combat-fixes.patch
 
       - name: Apply profile and mission fixes
-        run: git apply progression-fixes.patch
+        run: node apply-progression-fixes.js
 
       - name: Set up Java
         uses: actions/setup-java@v4
