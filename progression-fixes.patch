@@ -32,3 +32,30 @@
    const oldIntro=intro;intro=function(){oldIntro();const nav=document.querySelector('.mbtns');if(nav){nav.insertAdjacentHTML('beforeend',`<button class="mb" onclick="edExpansionAchievements()">🏅 LEGACY & ACHIEVEMENTS</button><button class="mb" onclick="edExpansionMissions()">📜 DAILY MISSIONS</button><button class="mb" onclick="edExpansionMastery()">✦ EDLING MASTERY</button><button class="mb" onclick="edExpansionTower()">♜ ELEMENTAL TOWER</button><button class="mb" onclick="edExpansionTournament()">⚔ TOURNAMENT</button><button class="mb" onclick="edExpansionHall()">👑 HALL OF LEGENDS</button>`)} };
    // Ensure existing profiles receive expansion data without changing their original save key or core fields.
    ED_STORE.slots=ED_STORE.slots.map(p=>p&&edNormalizeProfile(p));
+   edAwardMatch=function(outcome){const r=oldAward(outcome);const p=prof(),l=leg();if(!p||!l||!G)return r;const team=(G.team&&G.team.A)||[];const names=team.map(m=>m.name);const uniq=[...new Set(names)];const xp=outcome==='win'?35:outcome==='draw'?20:10;team.forEach(m=>{const v=l.mastery[m.name]||(l.mastery[m.name]={xp:0,rank:1});v.xp+=xp;v.rank=Math.min(10,1+Math.floor(v.xp/100));if(v.rank>=5&&!l.cosmetics.includes('Mastery Frame'))l.cosmetics.push('Mastery Frame')});l.elementsUsed=l.elementsUsed||{};team.forEach(m=>l.elementsUsed[m.el]=true);l.flags=l.flags||{};if(outcome==='win'&&team.filter(m=>m.hp>0).length===3)l.flags.three_team=true;if(outcome==='win'&&(G.team.B||[]).some(e=>team.some(m=>hasAdv(e,m))))l.flags.disadvantage=true;const blocks=(G.log||[]).filter(x=>/used Block/i.test(x.text||'')).length;p.stats.blocks=(p.stats.blocks||0)+blocks;l.streak=outcome==='win'?(l.streak||0)+1:0;
+-    resetMissions();const mm=l.missions;if(outcome==='win')mm.daily[0]++;mm.daily[1]+=uniq.length; if(outcome==='win'&&team.some(a=>team.some(b=>hasAdv(b,a))))mm.daily[2]++;mm.weekly=mm.weekly||0;
+-    if(window.ED_RUN&&window.ED_RUN.type==='tower'){if(outcome==='win'){const f=window.ED_RUN.floor;l.tower.best=Math.max(l.tower.best,f);l.tower.floor=f>=10?1:f+1;p.points+=f*2;if(f===10){l.tower.floor=1;l.cosmetics.push('Tower Guardian Frame');l.unlockedTitles=(l.unlockedTitles||[]).concat('Tower Conqueror')}}else l.tower.floor=1;window.ED_RUN=null}
+-    else if(window.ED_RUN&&window.ED_RUN.type==='tournament'){const run=window.ED_RUN;if(outcome==='win'&&run.round<3){run.round++;setTimeout(()=>{window.ED_RUN=run;newComputerGame()},700)}else{if(outcome==='win'){l.tournament.wins++;p.points+=30;l.cosmetics.push('Champion Frame');l.unlockedTitles=(l.unlockedTitles||[]).concat('Tournament Champion')}window.ED_RUN=null}}
+-    if(mm.daily.every((v,i)=>v>=[2,3,1][i])){mm.weekly=Math.min(10,mm.weekly+1);l.dailyDone=(l.dailyDone||0)+1}achCheck();persist();return r};
++    resetMissions();const mm=l.missions;if(outcome==='win')mm.daily[0]++;mm.daily[1]+=uniq.length; if(outcome==='win'&&(G.team.B||[]).some(e=>team.some(m=>hasAdv(e,m))))mm.daily[2]++;mm.weekly=mm.weekly||0;
++    if(window.ED_RUN&&window.ED_RUN.type==='tower'){if(outcome==='win'){const f=window.ED_RUN.floor;l.tower.best=Math.max(l.tower.best,f);l.tower.floor=f>=10?1:f+1;p.points+=f*2;if(f===10){l.tower.floor=1;if(!l.cosmetics.includes('Tower Guardian Frame'))l.cosmetics.push('Tower Guardian Frame');l.unlockedTitles=(l.unlockedTitles||[]).concat('Tower Conqueror')}}else l.tower.floor=1;window.ED_RUN=null}
++    else if(window.ED_RUN&&window.ED_RUN.type==='tournament'){const run=window.ED_RUN;if(outcome==='win'&&run.round<3){run.round++;setTimeout(()=>{window.ED_RUN=run;newComputerGame()},700)}else{if(outcome==='win'){l.tournament.wins++;p.points+=30;if(!l.cosmetics.includes('Champion Frame'))l.cosmetics.push('Champion Frame');if(!l.unlockedTitles.includes('Tournament Champion'))l.unlockedTitles.push('Tournament Champion')}window.ED_RUN=null}}
++    if(mm.daily.every((v,i)=>v>=[2,3,1][i])&&mm.completedDay!==today()){mm.completedDay=today();mm.weekly=Math.min(10,mm.weekly+1);l.dailyDone=(l.dailyDone||0)+1}achCheck();persist();return r};
+   const oldIntro=intro;intro=function(){oldIntro();const nav=document.querySelector('.mbtns');if(nav){nav.insertAdjacentHTML('beforeend',`<button class="mb" onclick="edExpansionAchievements()">🏅 LEGACY & ACHIEVEMENTS</button><button class="mb" onclick="edExpansionMissions()">📜 DAILY MISSIONS</button><button class="mb" onclick="edExpansionMastery()">✦ EDLING MASTERY</button><button class="mb" onclick="edExpansionTower()">♜ ELEMENTAL TOWER</button><button class="mb" onclick="edExpansionTournament()">⚔ TOURNAMENT</button><button class="mb" onclick="edExpansionHall()">👑 HALL OF LEGENDS</button>`)} };
+   // Ensure existing profiles receive expansion data without changing their original save key or core fields.
+   ED_STORE.slots=ED_STORE.slots.map(p=>p&&edNormalizeProfile(p));
+--- a/android-app/app/build.gradle
++++ b/android-app/app/build.gradle
+@@ -7,10 +7,10 @@
+     compileSdk 35
+ 
+     defaultConfig {
+-        applicationId 'com.elementalduel.app.combatdev'
++        applicationId 'com.elementalduel.app.combatdev2'
+         minSdk 23
+         targetSdk 35
+         versionCode 2
+-        versionName '1.0.2-combat-dev'
++        versionName '1.0.2-combat-dev2'
+     }
+ }
