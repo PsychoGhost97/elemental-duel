@@ -58,18 +58,18 @@ jobs:
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64"
           umask 077
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android-app/release-key.jks
-          test -s android-app/release-key.jks
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android-app/release-key.p12
+          test -s android-app/release-key.p12
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
       - name: Build production APK
         if: ${{ inputs.release_build == true }}
         run: |
-          trap 'rm -f android-app/release-key.jks' EXIT
+          trap 'rm -f android-app/release-key.p12' EXIT
           gradle -p android-app assembleRelease
         env:
-          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-app/release-key.jks
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-app/release-key.p12
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
