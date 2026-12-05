@@ -1,4 +1,3 @@
-
 name: Build Elemental Duel APK
 
 on:
@@ -7,6 +6,12 @@ on:
       - main
       - combat-dev
   workflow_dispatch:
+    inputs:
+      release_build:
+        description: "Build the production-signed APK (requires release signing secrets)"
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -25,16 +30,18 @@ jobs:
       - name: Apply profile and mission fixes
         run: node apply-progression-fixes.js
 
-      - name: Inspect release configuration
+      - name: Apply production identity and signing configuration
+        run: node configure-release-build.js
+        env:
+          ED_RELEASE_BUILD: ${{ inputs.release_build && 'true' || 'false' }}
+
+      - name: Inspect build configuration
         run: |
-          echo "=== Gradle project files ==="
-          find android-app -maxdepth 3 -name 'build.gradle*' -o -name 'gradle.properties'
           echo "=== Android app Gradle configuration ==="
           sed -n '1,240p' android-app/app/build.gradle
           echo "=== Android manifest ==="
-          sed -n '1,180p' android-app/app/src/main/AndroidManifest.xml
-          echo "=== Project Gradle configuration ==="
-          sed -n '1,180p' android-app/build.gradle
+          sed -n '1,100p' android-app/app/src/main/AndroidManifest.xml
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -46,12 +53,43 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build APK
+      - name: Prepare release keystore
+        if: ${{ inputs.release_build == true }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android-app/release-key.jks
+          test -s android-app/release-key.jks
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Build production APK
+        if: ${{ inputs.release_build == true }}
+        run: |
+          trap 'rm -f android-app/release-key.jks' EXIT
+          gradle -p android-app assembleRelease
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-app/release-key.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Build development APK
+        if: ${{ inputs.release_build != true }}
         run: gradle -p android-app assembleDebug
 
-      - name: Upload APK
+      - name: Upload production APK
+        if: ${{ inputs.release_build == true }}
         uses: actions/upload-artifact@v4
         with:
-          name: Elemental-Duel-APK
+          name: Elemental-Duel-1.0.2-Production-APK
+          path: android-app/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload development APK
+        if: ${{ inputs.release_build != true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Elemental-Duel-Development-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
