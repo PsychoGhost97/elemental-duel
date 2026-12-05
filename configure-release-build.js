@@ -29,7 +29,7 @@ gradle = replaceExactlyOnce(gradle,
 const signingBlock = `
     signingConfigs {
         release {
-            storeType 'JKS'
+            storeType 'PKCS12'
             storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
             storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
             keyAlias System.getenv('ANDROID_KEY_ALIAS')
