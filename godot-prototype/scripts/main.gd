@@ -170,7 +170,7 @@ func _player_defend() -> void:
 func _player_switch() -> void:
 	var side := current_player
 	for step in range(1, teams[side].size() + 1):
-		var candidate := (active_indices[side] + step) % teams[side].size()
+		var candidate: int = (active_indices[side] + step) % teams[side].size()
 		if teams[side][candidate].hp > 0:
 			active_indices[side] = candidate
 			break
