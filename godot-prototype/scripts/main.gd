@@ -30,10 +30,10 @@ func _make_root() -> VBoxContainer:
 	root.add_theme_color_override("font_color", Color(0.94, 0.95, 1.0))
 	root.add_theme_stylebox_override("panel", _panel_style())
 	add_child(root)
-	root.add_theme_constant_override("margin_left", 36)
-	root.add_theme_constant_override("margin_right", 36)
-	root.add_theme_constant_override("margin_top", 28)
-	root.add_theme_constant_override("margin_bottom", 28)
+	root.offset_left = 36
+	root.offset_top = 28
+	root.offset_right = -36
+	root.offset_bottom = -28
 	return root
 
 func _panel_style() -> StyleBoxFlat:
@@ -67,11 +67,15 @@ func _show_mode_menu() -> void:
 	var root := _make_root()
 	_add_label(root, "ELEMENTAL DUEL", 42)
 	_add_label(root, "GODOT PROTOTYPE  •  TURN-BASED CREATURE BATTLES", 16)
-	root.add_child(Control.new()).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var top_spacer := Control.new()
+	top_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(top_spacer)
 	_add_label(root, "Choose your game mode", 28)
 	_add_button(root, "SINGLE PLAYER  —  VS COMPUTER", func(): _start_match(Mode.SINGLE_PLAYER))
 	_add_button(root, "TWO PLAYERS  —  ONE PHONE", func(): _start_match(Mode.LOCAL_TWO_PLAYERS))
-	root.add_child(Control.new()).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var bottom_spacer := Control.new()
+	bottom_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(bottom_spacer)
 	_add_label(root, "Prototype build • provisional test stats", 14)
 
 func _start_match(selected_mode: Mode) -> void:
